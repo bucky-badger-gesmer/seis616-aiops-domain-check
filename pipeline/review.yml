@@ -1,0 +1,19 @@
+# AI coding agent: reviews infra/ with Amazon Ergo on Bedrock before the plan
+# and the approval. Findings never fail the build; a person decides at Approval.
+version: 0.2
+
+env:
+  shell: bash
+  exported-variables:
+    - REVIEW_SUMMARY
+
+phases:
+  install:
+    commands:
+      - curl -LsSf https://astral.sh/uv/0.13.13/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+  build:
+    commands:
+      - set -o pipefail; uv run --quiet --script review/review.py | tee review.md
+      # First line of the review, trimmed so the approval email stays short.
+      - export REVIEW_SUMMARY="$(grep -m1 '^VERDICT:' review.md | cut -c10- | cut -c1-300)"
+      - echo "${REVIEW_SUMMARY:-no verdict line found}"

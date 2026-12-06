@@ -52,16 +52,27 @@ One instance runs the app and its database, with no load balancer and no Auto Sc
 ## Pipeline (`bootstrap/`, `pipeline/`)
 
 ```
-git push ──► Source ──► Plan ──► Approval (email) ──► Apply
-                        read-only role               applies the approved plan
+git push ──► Source ──► Review ──► Plan ──► Approval (email) ──► Apply
+                        AI agent   read-only role                applies the approved plan
+                        (Ergo)
 ```
 
+- **Review** is the AI coding agent: `review/review.py` sends every file in `infra/` to Amazon Ergo (`us.amazon.ergo-1.0`) on Amazon Bedrock with the prompt in `review/prompt.md`, and asks for a Well-Architected review of anti-patterns visible in the code. The full review is in the `AICodeReview` build log; its one-line verdict goes into the approval email. Findings never fail the build: the person approving decides.
 - **Plan** runs `terraform plan` on `infra/` with a read-only role, so nothing in AWS changes until someone approves.
-- **Approval** emails the commit message and the plan summary (for example `Plan: 3 to add, 0 to change, 0 to destroy.`).
+- **Approval** emails the commit ID, the AI review's verdict and the plan summary (for example `Plan: 3 to add, 0 to change, 0 to destroy.`).
 - **Apply** runs `terraform apply` on the exact plan that was approved. If anything changed in between, Terraform rejects the stale plan.
 - Terraform state for `infra/` lives in S3 (`domain-check-tfstate-<account-id>`) with S3 native locking.
 
-`bootstrap/` creates the pipeline, both CodeBuild projects and their roles, the state and artifact buckets, and the approval email topic. It is applied once by hand and keeps its own state locally. It reuses an existing GitHub connection, looked up by name.
+`bootstrap/` creates the pipeline, the three CodeBuild projects and their roles, the state and artifact buckets, and the approval email topic. It is applied once by hand and keeps its own state locally. It reuses an existing GitHub connection, looked up by name.
+
+### Run the AI review locally
+
+```bash
+export AWS_REGION=us-east-1
+# If your profile uses `aws login`, export its credentials first:
+eval "$(aws configure export-credentials --profile <your-profile> --format env)"
+uv run --script review/review.py          # BEDROCK_MODEL_ID picks another model
+```
 
 ### Set it up
 

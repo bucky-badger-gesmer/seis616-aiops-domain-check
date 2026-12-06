@@ -32,3 +32,9 @@ variable "terraform_version" {
   type        = string
   default     = "1.17.3"
 }
+
+variable "review_model_id" {
+  description = "Bedrock model or inference profile for the AI Review stage."
+  type        = string
+  default     = "us.amazon.ergo-1.0"
+}

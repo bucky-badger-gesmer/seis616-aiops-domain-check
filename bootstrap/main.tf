@@ -1,8 +1,7 @@
 # Applied once by hand. Creates what the pipeline needs to run Terraform:
 #
-#   git push -> Source -> Plan (read-only role) -> Approval (email) -> Apply
-#
-# The AI Review stage (Amazon Ergo) is added between Source and Plan later.
+#   git push -> Source -> Review (AI, Amazon Ergo) -> Plan (read-only role)
+#            -> Approval (email) -> Apply
 
 data "aws_caller_identity" "current" {}
 
@@ -166,6 +165,7 @@ data "aws_iam_policy_document" "apply_project_iam" {
       aws_iam_role.plan.arn,
       "arn:aws:iam::${local.account_id}:role/${local.name}-apply",
       "arn:aws:iam::${local.account_id}:role/${local.name}-pipeline",
+      "arn:aws:iam::${local.account_id}:role/${local.name}-review",
     ]
   }
 
@@ -181,9 +181,73 @@ resource "aws_iam_role_policy" "apply_project_iam" {
   policy = data.aws_iam_policy_document.apply_project_iam.json
 }
 
+# Review role: write logs, read the source artifact, call the review model.
+# A cross-Region inference profile routes to the model in several Regions, so
+# the role needs the profile and the model in each of them.
+data "aws_bedrock_inference_profile" "review" {
+  inference_profile_id = var.review_model_id
+}
+
+data "aws_iam_policy_document" "review" {
+  statement {
+    actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/aws/codebuild/${local.name}-*"]
+  }
+
+  statement {
+    actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+    resources = ["${aws_s3_bucket.artifacts.arn}/*"]
+  }
+
+  statement {
+    actions = ["bedrock:InvokeModel"]
+    resources = concat(
+      [data.aws_bedrock_inference_profile.review.inference_profile_arn],
+      data.aws_bedrock_inference_profile.review.models[*].model_arn,
+    )
+  }
+}
+
+resource "aws_iam_role" "review" {
+  name               = "${local.name}-review"
+  assume_role_policy = data.aws_iam_policy_document.codebuild_trust.json
+}
+
+resource "aws_iam_role_policy" "review" {
+  name   = "review"
+  role   = aws_iam_role.review.id
+  policy = data.aws_iam_policy_document.review.json
+}
+
 # ---------------------------------------------------------------------------
 # CodeBuild projects (buildspecs live in the repo under pipeline/)
 # ---------------------------------------------------------------------------
+
+resource "aws_codebuild_project" "review" {
+  name         = "${local.name}-review"
+  description  = "AI coding agent review of infra/ (${var.review_model_id})"
+  service_role = aws_iam_role.review.arn
+
+  artifacts {
+    type = "CODEPIPELINE"
+  }
+
+  source {
+    type      = "CODEPIPELINE"
+    buildspec = "pipeline/review.yml"
+  }
+
+  environment {
+    compute_type = "BUILD_GENERAL1_SMALL"
+    image        = local.codebuild_image
+    type         = "LINUX_CONTAINER"
+
+    environment_variable {
+      name  = "BEDROCK_MODEL_ID"
+      value = var.review_model_id
+    }
+  }
+}
 
 resource "aws_codebuild_project" "plan" {
   name         = "${local.name}-plan"
@@ -280,7 +344,7 @@ data "aws_iam_policy_document" "pipeline" {
 
   statement {
     actions   = ["codebuild:StartBuild", "codebuild:BatchGetBuilds"]
-    resources = [aws_codebuild_project.plan.arn, aws_codebuild_project.apply.arn]
+    resources = [aws_codebuild_project.review.arn, aws_codebuild_project.plan.arn, aws_codebuild_project.apply.arn]
   }
 
   statement {
@@ -326,6 +390,24 @@ resource "aws_codepipeline" "main" {
   }
 
   stage {
+    name = "Review"
+
+    action {
+      name            = "AICodeReview"
+      namespace       = "ReviewVariables"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      version         = "1"
+      input_artifacts = ["source"]
+
+      configuration = {
+        ProjectName = aws_codebuild_project.review.name
+      }
+    }
+  }
+
+  stage {
     name = "Plan"
 
     action {
@@ -356,7 +438,8 @@ resource "aws_codepipeline" "main" {
 
       configuration = {
         NotificationArn = aws_sns_topic.approval.arn
-        CustomData      = "Commit: #{SourceVariables.CommitMessage} | Terraform: #{PlanVariables.PLAN_SUMMARY} | Read the full plan in the TerraformPlan build log before approving."
+        # Commit ID, not message: approval text is capped at 1,000 characters.
+        CustomData = "Commit #{SourceVariables.CommitId} | AI review (${var.review_model_id}): #{ReviewVariables.REVIEW_SUMMARY} | Terraform: #{PlanVariables.PLAN_SUMMARY} | Full review and plan are in the AICodeReview and TerraformPlan build logs."
       }
     }
   }
