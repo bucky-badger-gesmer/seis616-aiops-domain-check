@@ -32,3 +32,29 @@ uv run gunicorn --bind 127.0.0.1:8080 domain_check.app:app
 ```
 
 Open http://127.0.0.1:8080. Run the tests with `uv run pytest`.
+
+## Pipeline (`bootstrap/`, `pipeline/`)
+
+```
+git push ──► Source ──► Plan ──► Approval (email) ──► Apply
+                        read-only role               applies the approved plan
+```
+
+- **Plan** runs `terraform plan` on `infra/` with a read-only role, so nothing in AWS changes until someone approves.
+- **Approval** emails the commit message and the plan summary (for example `Plan: 3 to add, 0 to change, 0 to destroy.`).
+- **Apply** runs `terraform apply` on the exact plan that was approved. If anything changed in between, Terraform rejects the stale plan.
+- Terraform state for `infra/` lives in S3 (`domain-check-tfstate-<account-id>`) with S3 native locking.
+
+`bootstrap/` creates the pipeline, both CodeBuild projects and their roles, the state and artifact buckets, and the approval email topic. It is applied once by hand and keeps its own state locally. It reuses an existing GitHub connection, looked up by name.
+
+### Set it up
+
+```bash
+export AWS_PROFILE=<your-profile>
+cd bootstrap
+cp terraform.tfvars.example terraform.tfvars   # set approval_email
+terraform init
+terraform apply
+```
+
+AWS emails a subscription confirmation to `approval_email`; click the link or approval requests won't arrive. Creating the pipeline starts its first run on the latest commit.

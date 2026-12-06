@@ -1,0 +1,25 @@
+# Runs with a read-only role, before approval.
+version: 0.2
+
+env:
+  shell: bash
+  exported-variables:
+    - PLAN_SUMMARY
+
+phases:
+  install:
+    commands:
+      - bash pipeline/install-terraform.sh
+  build:
+    commands:
+      - terraform -chdir=infra init -input=false -no-color -backend-config="bucket=${TF_STATE_BUCKET}"
+      - set -o pipefail; terraform -chdir=infra plan -input=false -no-color -out=tfplan | tee infra/plan.txt
+      - export PLAN_SUMMARY="$(grep -m1 -E '^(Plan:|No changes\.)' infra/plan.txt || echo 'see build log')"
+      - echo "${PLAN_SUMMARY}"
+
+artifacts:
+  # The repo plus infra/tfplan for the Apply stage. Providers are reinstalled there.
+  files:
+    - '**/*'
+  exclude-paths:
+    - 'infra/.terraform/**/*'

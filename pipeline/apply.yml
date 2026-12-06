@@ -1,0 +1,15 @@
+# Applies exactly the plan that was approved. If the state changed since the
+# plan was made, Terraform refuses the stale plan and the build fails.
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  install:
+    commands:
+      - bash pipeline/install-terraform.sh
+  build:
+    commands:
+      - terraform -chdir=infra init -input=false -no-color -backend-config="bucket=${TF_STATE_BUCKET}"
+      - terraform -chdir=infra apply -input=false -no-color tfplan

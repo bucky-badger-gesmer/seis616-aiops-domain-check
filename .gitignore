@@ -10,3 +10,6 @@ crash.*.log
 # Python
 __pycache__/
 .venv/
+
+# Terraform variable values (may hold emails or secrets)
+terraform.tfvars
