@@ -33,6 +33,22 @@ uv run gunicorn --bind 127.0.0.1:8080 domain_check.app:app
 
 Open http://127.0.0.1:8080. Run the tests with `uv run pytest`.
 
+## Infrastructure (`infra/`)
+
+### Stage 1: everything on one server (anti-pattern)
+
+```
+Browser ──► EC2 t3.micro (public subnet)
+            ├── gunicorn + Flask on port 80
+            └── MySQL 8.4 on localhost
+```
+
+One instance runs the app and its database, with no load balancer and no Auto Scaling. If it fails or gets busy, the whole site goes with it. This is the design the AI coding agent reviews.
+
+- The network is already two Availability Zones, each with a public and a private subnet. Stage 1 uses one public subnet.
+- At boot, `infra/user_data/single_server.sh.tftpl` installs MySQL 8.4, sets random passwords on the instance, clones this repo, installs the app with uv and loads the domains. Progress is in `/var/log/cloud-init-output.log`.
+- No SSH. Connect with Session Manager: `aws ssm start-session --target <web_instance_id>`.
+
 ## Pipeline (`bootstrap/`, `pipeline/`)
 
 ```
