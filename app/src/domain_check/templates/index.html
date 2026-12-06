@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Domain Check</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 4rem auto; padding: 0 1rem; color: #1f2328; }
+    form { display: flex; gap: .5rem; }
+    input { flex: 1; padding: .5rem; font-size: 1rem; }
+    button { padding: .5rem 1rem; font-size: 1rem; }
+    .result { margin-top: 1.5rem; padding: 1rem; border-radius: .5rem; }
+    .blocked { background: #ffebe9; }
+    .clean { background: #dafbe1; }
+    .error { background: #fff8c5; }
+    footer { margin-top: 3rem; font-size: .85rem; color: #59636e; }
+  </style>
+</head>
+<body>
+  <h1>Domain Check</h1>
+  <p>Is this site a known ad or tracker? Type a domain or paste a link.</p>
+  <form method="get" action="/">
+    <input name="domain" value="{{ raw or '' }}" placeholder="doubleclick.net" aria-label="Domain" autofocus>
+    <button type="submit">Check</button>
+  </form>
+
+  {% if error %}
+    <div class="result error"><strong>{{ raw }}</strong> is not a valid domain.</div>
+  {% elif checked and hits is not none %}
+    <div class="result blocked"><strong>Blocked:</strong> {{ domain }} is on the list. My Pi-hole blocked it {{ "{:,}".format(hits) }} times.</div>
+  {% elif checked %}
+    <div class="result clean"><strong>Not on the list:</strong> {{ domain }} was never blocked by my Pi-hole.</div>
+  {% endif %}
+
+  <footer>Data: domains blocked by a home Pi-hole. SEIS 616 AIOps project.</footer>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[project]
+name = "domain-check"
+version = "0.1.0"
+description = "Look up whether a domain is a known ad or tracker, from Pi-hole block data"
+authors = [
+    { name = "Aaron Gesmer", email = "aaron.gesmer@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "flask>=3.1.3",
+    "gunicorn>=27.0.1",
+    "pymysql>=1.2.4",
+]
+
+[project.scripts]
+seed = "domain_check.seed:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
