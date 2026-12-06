@@ -5,6 +5,8 @@ set -euo pipefail
 
 # --- MySQL 8.4 on localhost -------------------------------------------------
 dnf install -y https://repo.mysql.com/mysql84-community-release-el9-2.noarch.rpm
+# The repo is built for RHEL 9; Amazon Linux 2023's $releasever (e.g. 2023.12.20261204) 404s.
+sed -i 's/\$releasever/9/g' /etc/yum.repos.d/mysql-community*.repo
 dnf install -y mysql-community-server git
 systemctl enable --now mysqld
 
