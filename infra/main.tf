@@ -385,6 +385,12 @@ resource "aws_autoscaling_group" "web" {
     }
   }
 
+  # desired_capacity only sets the starting size. After that the scaling
+  # policy owns it, so a later apply does not shrink a scaled-out group.
+  lifecycle {
+    ignore_changes = [desired_capacity]
+  }
+
   depends_on = [aws_route_table_association.private, aws_iam_role_policy.server_db_password]
 }
 
