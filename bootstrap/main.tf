@@ -129,6 +129,23 @@ resource "aws_iam_role_policy" "plan_basics" {
   policy = data.aws_iam_policy_document.build_basics.json
 }
 
+# Terraform opens ephemeral resources during plan as well as apply. infra/
+# generates the database password with Secrets Manager's GetRandomPassword,
+# which returns a random string and changes nothing.
+resource "aws_iam_role_policy" "plan_random_password" {
+  name = "random-password"
+  role = aws_iam_role.plan.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "secretsmanager:GetRandomPassword"
+      Resource = "*"
+    }]
+  })
+}
+
 resource "aws_iam_role" "apply" {
   name               = "${local.name}-apply"
   assume_role_policy = data.aws_iam_policy_document.codebuild_trust.json
