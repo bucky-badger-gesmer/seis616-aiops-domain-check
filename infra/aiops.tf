@@ -152,8 +152,9 @@ resource "aws_iam_role_policy" "aiops_trigger" {
     Version = "2012-10-17"
     Statement = [
       {
+        # InvokeHarness also authorizes InvokeAgentRuntime on the harness.
         Effect   = "Allow"
-        Action   = "bedrock-agentcore:InvokeHarness"
+        Action   = ["bedrock-agentcore:InvokeHarness", "bedrock-agentcore:InvokeAgentRuntime"]
         Resource = [aws_bedrockagentcore_harness.aiops.arn, "${aws_bedrockagentcore_harness.aiops.arn}/*"]
       },
       {
