@@ -391,6 +391,9 @@ resource "aws_autoscaling_group" "web" {
     strategy = "Rolling"
     preferences {
       min_healthy_percentage = 50
+      # A server boots and passes its health check in about 4 minutes. Without
+      # this, warm-up defaults to the 10-minute health check grace period.
+      instance_warmup = 300
     }
   }
 
