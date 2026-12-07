@@ -254,6 +254,7 @@ resource "aws_instance" "db" {
   subnet_id              = aws_subnet.private[0].id
   vpc_security_group_ids = [aws_security_group.db.id]
   iam_instance_profile   = aws_iam_instance_profile.server["db"].name
+  monitoring             = true # 1-minute metrics for the alarms
 
   user_data = templatefile("${path.module}/user_data/db.sh.tftpl", {
     region             = data.aws_region.current.region
@@ -334,6 +335,11 @@ resource "aws_launch_template" "web" {
     name = aws_iam_instance_profile.server["web"].name
   }
 
+  # 1-minute metrics, so scaling and alarms react within minutes.
+  monitoring {
+    enabled = true
+  }
+
   user_data = base64encode(templatefile("${path.module}/user_data/web.sh.tftpl", {
     region            = data.aws_region.current.region
     db_host           = aws_instance.db.private_ip
@@ -370,6 +376,9 @@ resource "aws_autoscaling_group" "web" {
   target_group_arns         = [aws_lb_target_group.web.arn]
   health_check_type         = "ELB"
   health_check_grace_period = 600
+
+  # Group metrics (free, 1-minute) feed the "at maximum" alarm.
+  enabled_metrics = ["GroupDesiredCapacity", "GroupInServiceInstances", "GroupMaxSize"]
 
   launch_template {
     id      = aws_launch_template.web.id

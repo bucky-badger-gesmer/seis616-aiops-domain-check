@@ -55,6 +55,19 @@ Browser ──► ALB (public subnets, 2 AZs)
 - No SSH. Connect with Session Manager: `aws ssm start-session --target <instance-id>`.
 - Still deferred: the database is one self-managed instance with no standby, replica or automated backups.
 
+### Alarms (`infra/alarms.tf`)
+
+Every alarm notifies the SNS topic `domain-check-alarms` (output `alarm_topic_arn`), which the AIOps agent subscribes to. Thresholds are sized for stage 2 so a short load test trips them.
+
+| Alarm | Fires when | What it points at |
+|---|---|---|
+| `domain-check-db-cpu-high` | MySQL server CPU above 70% for 3 minutes | The single database is the bottleneck |
+| `domain-check-web-asg-at-max` | All 4 web servers in service for 3 minutes | Auto Scaling has no room left |
+| `domain-check-response-time-high` | p90 response time above 1 second for 3 minutes | Users wait |
+| `domain-check-5xx-errors` | Over 1% of requests return 5xx in 2 of 3 minutes | Users see errors |
+
+The database server and web servers use 1-minute (detailed) monitoring, and the Auto Scaling group publishes group metrics, so alarms react within minutes.
+
 ## Pipeline (`bootstrap/`, `pipeline/`)
 
 ```
