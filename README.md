@@ -37,17 +37,23 @@ Open http://127.0.0.1:8080. Run the tests with `uv run pytest`.
 
 ### Stage 1: everything on one server (anti-pattern)
 
+One t3.micro ran gunicorn, Flask and MySQL 8.4, with no load balancer and no Auto Scaling. If it failed or got busy, the whole site went with it. The AI coding agent's review flagged this, and stage 2 replaces it. Stage 1 is in the git history (`866d5b1`).
+
+### Stage 2: separate web and database tiers (current)
+
 ```
-Browser ──► EC2 t3.micro (public subnet)
-            ├── gunicorn + Flask on port 80
-            └── MySQL 8.4 on localhost
+Browser ──► ALB (public subnets, 2 AZs)
+             └──► Auto Scaling group, 2 to 4 web servers (private subnets, 2 AZs)
+                   └──► MySQL 8.4 on its own EC2 (private subnet)
 ```
 
-One instance runs the app and its database, with no load balancer and no Auto Scaling. If it fails or gets busy, the whole site goes with it. This is the design the AI coding agent reviews.
-
-- The network is already two Availability Zones, each with a public and a private subnet. Stage 1 uses one public subnet.
-- At boot, `infra/user_data/single_server.sh.tftpl` installs MySQL 8.4, sets random passwords on the instance, clones this repo, installs the app with uv and loads the domains. Progress is in `/var/log/cloud-init-output.log`.
-- No SSH. Connect with Session Manager: `aws ssm start-session --target <web_instance_id>`.
+- The load balancer is the only public entry point. Web servers accept port 80 only from the load balancer, and the database accepts port 3306 only from the web servers.
+- Auto Scaling keeps at least 2 web servers and adds more, up to 4, when average CPU passes 60%. A changed launch template rolls the servers one at a time.
+- The database password is generated at apply time and stored in SSM Parameter Store as a write-only value, so it is never in Terraform state, the plan or user data. Both tiers read it at boot.
+- Private subnets reach the internet for package downloads through one NAT gateway (about $0.045 an hour).
+- Each web server clones this repo, installs the app with uv and runs the idempotent seed, retrying until MySQL is up. Progress is in `/var/log/cloud-init-output.log`.
+- No SSH. Connect with Session Manager: `aws ssm start-session --target <instance-id>`.
+- Still deferred: the database is one self-managed instance with no standby, replica or automated backups.
 
 ## Pipeline (`bootstrap/`, `pipeline/`)
 
