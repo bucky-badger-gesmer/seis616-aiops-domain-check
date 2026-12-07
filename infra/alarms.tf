@@ -1,6 +1,7 @@
 # Operate and monitor: CloudWatch alarms on the signals that show the site is
-# struggling under load. Every alarm notifies one SNS topic; the AIOps agent
-# (aiops/) subscribes to it, reads the metrics and suggests a change.
+# struggling under load. The four metric alarms roll up into one composite
+# "site degraded" alarm, so an incident notifies the AIOps agent once instead
+# of once per symptom. See aiops.tf.
 #
 # Thresholds are sized for stage 2 (t3.micro servers) so a short `ab` load
 # test trips them.
@@ -11,7 +12,6 @@ resource "aws_sns_topic" "alarms" {
 
 locals {
   alb_dimensions = { LoadBalancer = aws_lb.web.arn_suffix }
-  alarm_actions  = [aws_sns_topic.alarms.arn]
 }
 
 # Database tier: one self-managed MySQL server takes every read.
@@ -27,8 +27,6 @@ resource "aws_cloudwatch_metric_alarm" "db_cpu_high" {
   threshold           = 70
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "missing"
-  alarm_actions       = local.alarm_actions
-  ok_actions          = local.alarm_actions
 }
 
 # Web tier: Auto Scaling has added every server it is allowed to.
@@ -44,8 +42,6 @@ resource "aws_cloudwatch_metric_alarm" "web_at_max" {
   threshold           = var.web_max_size
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = local.alarm_actions
-  ok_actions          = local.alarm_actions
 }
 
 # What users feel: slow responses.
@@ -61,8 +57,6 @@ resource "aws_cloudwatch_metric_alarm" "response_time_high" {
   threshold           = 1
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = local.alarm_actions
-  ok_actions          = local.alarm_actions
 }
 
 # What users feel: errors, from the app (target) or the load balancer itself.
@@ -74,8 +68,6 @@ resource "aws_cloudwatch_metric_alarm" "errors_5xx" {
   threshold           = 1
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  alarm_actions       = local.alarm_actions
-  ok_actions          = local.alarm_actions
 
   metric_query {
     id          = "error_rate"
@@ -116,4 +108,19 @@ resource "aws_cloudwatch_metric_alarm" "errors_5xx" {
       period      = 60
     }
   }
+}
+
+# One notification per incident: ALARM when any symptom alarms, OK when all clear.
+resource "aws_cloudwatch_composite_alarm" "site_degraded" {
+  alarm_name        = "${local.name}-site-degraded"
+  alarm_description = "Any Domain Check symptom alarm is firing. Notifies the AIOps agent."
+  alarm_rule = join(" OR ", [for a in [
+    aws_cloudwatch_metric_alarm.db_cpu_high,
+    aws_cloudwatch_metric_alarm.web_at_max,
+    aws_cloudwatch_metric_alarm.response_time_high,
+    aws_cloudwatch_metric_alarm.errors_5xx,
+  ] : "ALARM(\"${a.alarm_name}\")"])
+
+  alarm_actions = [aws_sns_topic.alarms.arn]
+  ok_actions    = [aws_sns_topic.alarms.arn]
 }

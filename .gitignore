@@ -13,3 +13,6 @@ __pycache__/
 
 # Terraform variable values (may hold emails or secrets)
 terraform.tfvars
+
+# Build output (the AIOps Lambda zip)
+infra/.build/

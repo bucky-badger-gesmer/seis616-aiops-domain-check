@@ -57,7 +57,7 @@ Browser ──► ALB (public subnets, 2 AZs)
 
 ### Alarms (`infra/alarms.tf`)
 
-Every alarm notifies the SNS topic `domain-check-alarms` (output `alarm_topic_arn`), which the AIOps agent subscribes to. Thresholds are sized for stage 2 so a short load test trips them.
+The four metric alarms roll up into one composite alarm, `domain-check-site-degraded`, which goes to ALARM when any of them does and back to OK when all clear. Only the composite alarm notifies the SNS topic `domain-check-alarms` (output `alarm_topic_arn`), so one incident starts one AIOps investigation. Thresholds are sized for stage 2 so a short load test trips them.
 
 | Alarm | Fires when | What it points at |
 |---|---|---|
@@ -67,6 +67,21 @@ Every alarm notifies the SNS topic `domain-check-alarms` (output `alarm_topic_ar
 | `domain-check-5xx-errors` | Over 1% of requests return 5xx in 2 of 3 minutes | Users see errors |
 
 The database server and web servers use 1-minute (detailed) monitoring, and the Auto Scaling group publishes group metrics, so alarms react within minutes.
+
+## AIOps agent (`aiops/`, `infra/aiops.tf`)
+
+```
+site-degraded alarm ──► SNS ──► Lambda ──► AgentCore harness (Amazon Ergo)
+                                              │ reads metrics, alarms, Auto Scaling,
+                                              │ EC2 and ALB; reads infra/ on GitHub
+                                              ▼
+                                   email to the approver (pipeline approval topic)
+```
+
+- The agent is an Amazon Bedrock AgentCore harness running Amazon Ergo (`us.amazon.ergo-1.0`), with the system prompt in `aiops/prompt.md`. Its built-in shell runs the AWS CLI as an IAM role that can only read CloudWatch, Auto Scaling, EC2 and Elastic Load Balancing. It cannot change anything or read the database password.
+- `aiops/handler.py` (Lambda) runs when the composite alarm goes to ALARM. It sends the alarm and the resource names to the agent, waits for its report and emails it to the pipeline's approval topic. It ignores OK notifications and never retries, because each investigation costs model tokens.
+- The report gives the diagnosis with metric evidence and up to 3 suggested Terraform changes, each tied to a Well-Architected pillar. The agent only suggests: a person makes the change and it goes through the pipeline, with AI code review and manual approval, like any other.
+- Amazon Bedrock Agents, which the course lab used, is in maintenance mode and does not accept new agents from accounts that have not used it, so this project uses AgentCore.
 
 ## Pipeline (`bootstrap/`, `pipeline/`)
 

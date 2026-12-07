@@ -33,3 +33,9 @@ variable "app_ref" {
   type        = string
   default     = "main"
 }
+
+variable "aiops_model_id" {
+  description = "Bedrock model (inference profile) the AIOps agent runs on."
+  type        = string
+  default     = "us.amazon.ergo-1.0"
+}
