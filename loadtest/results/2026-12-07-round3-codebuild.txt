@@ -1,0 +1,62 @@
+# Round 3 load test from CodeBuild in us-east-1, 2026-12-07 (times US Central). 4 x ab -k -c 200 for 900 s, started 19:39.
+# After round 2 fixes (scale on ALBRequestCountPerTarget 20,000/min; 5 gunicorn workers).
+# 19:40-19:44 two servers, ~105,000 req/min, ELB 504s 1.5-2.4% -> domain-check-5xx-errors ALARM 19:44 (agent report aiops/reports/2026-12-07-round3.md).
+# 19:44 scaled 2 -> 6; new servers took traffic from ~19:47; throughput rose to ~310,000 req/min, alarm cleared 19:50.
+# 19:50 scaled 6 -> 8 (max); ~412,000 req/min (~6,900/s), DB CPU 52%; domain-check-web-asg-at-max ALARM 19:54.
+# ALB RequestCount per minute from 19:39: 103333 105175 105232 105978 105248 105663 105671 285303 305959 310819 312268 310484 312613 412300 416771
+# ALB ELB 5XX per minute from 19:40: 1600 1593 2488 2326 2722 2668 1756 1295 1663 1400 1135 1513 1233 1286
+# Columns: ALB requests in the last minute, p90 response time, DB CPU %, web ASG average CPU %, ASG desired/in service, alarms in ALARM.
+19:39:01 req/min=0 p90=Nones dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:39:34 req/min=0 p90=Nones dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:40:06 req/min=3 p90=0.023s dbCPU=7 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:40:38 req/min=103333 p90=0.556s dbCPU=7 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:41:11 req/min=103333 p90=0.556s dbCPU=15 webCPU=56 asg(desired/inService)=2/2 ALARM:[]
+19:41:43 req/min=105175 p90=0.557s dbCPU=15 webCPU=56 asg(desired/inService)=2/2 ALARM:[]
+19:42:15 req/min=105175 p90=0.557s dbCPU=15 webCPU=57 asg(desired/inService)=2/2 ALARM:[]
+19:42:48 req/min=105232 p90=0.564s dbCPU=15 webCPU=57 asg(desired/inService)=2/2 ALARM:[]
+19:43:20 req/min=105232 p90=0.564s dbCPU=16 webCPU=57 asg(desired/inService)=2/2 ALARM:[]
+19:43:52 req/min=105978 p90=0.117s dbCPU=16 webCPU=57 asg(desired/inService)=2/2 ALARM:[]
+19:44:24 req/min=54393 p90=0.299s dbCPU=16 webCPU=56 asg(desired/inService)=2/2 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:44:56 req/min=105248 p90=0.299s dbCPU=16 webCPU=56 asg(desired/inService)=6/2 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:45:29 req/min=105248 p90=0.299s dbCPU=16 webCPU=58 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:46:01 req/min=105663 p90=0.082s dbCPU=16 webCPU=58 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:46:33 req/min=105671 p90=0.040s dbCPU=16 webCPU=57 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:47:06 req/min=105671 p90=0.040s dbCPU=23 webCPU=56 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:47:38 req/min=143073 p90=0.538s dbCPU=23 webCPU=56 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:48:11 req/min=285303 p90=0.539s dbCPU=43 webCPU=56 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:48:43 req/min=285303 p90=0.539s dbCPU=43 webCPU=56 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:49:15 req/min=305959 p90=0.200s dbCPU=43 webCPU=57 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:49:47 req/min=310818 p90=0.045s dbCPU=43 webCPU=57 asg(desired/inService)=6/6 ALARM:[domain-check-5xx-errors,domain-check-site-degraded]
+19:50:20 req/min=0 p90=0.045s dbCPU=43 webCPU=59 asg(desired/inService)=6/6 ALARM:[]
+19:50:52 req/min=312268 p90=0.059s dbCPU=43 webCPU=59 asg(desired/inService)=8/6 ALARM:[]
+19:51:25 req/min=152315 p90=0.176s dbCPU=43 webCPU=61 asg(desired/inService)=8/8 ALARM:[]
+19:51:57 req/min=310484 p90=0.158s dbCPU=43 webCPU=61 asg(desired/inService)=8/8 ALARM:[]
+19:52:30 req/min=164356 p90=0.036s dbCPU=43 webCPU=62 asg(desired/inService)=8/8 ALARM:[]
+19:53:02 req/min=312613 p90=0.037s dbCPU=47 webCPU=61 asg(desired/inService)=8/8 ALARM:[]
+19:53:34 req/min=201274 p90=0.101s dbCPU=47 webCPU=62 asg(desired/inService)=8/8 ALARM:[]
+19:54:07 req/min=412300 p90=0.101s dbCPU=52 webCPU=62 asg(desired/inService)=8/8 ALARM:[domain-check-web-asg-at-max,domain-check-site-degraded]
+19:54:39 req/min=219084 p90=0.035s dbCPU=52 webCPU=62 asg(desired/inService)=8/8 ALARM:[domain-check-web-asg-at-max,domain-check-site-degraded]
+
+# ab output (loadtest/run.sh)
+started domain-check-loadtest:e0a26bd1-d0a2-419a-ae4a-cce86edda05d at 19:38:59
+progress: https://console.aws.amazon.com/codesuite/codebuild/projects/domain-check-loadtest/history
+finished 19:54:44: SUCCEEDED
+ab: 4 x 200 concurrent for 900s -> http://domain-check-351807341.us-east-1.elb.amazonaws.com/?domain=mask.icloud.com
+started 2026-12-08T01:39:20Z
+[ab 3] Complete requests:      839091
+[ab 3] Failed requests:        6169
+[ab 3] Non-2xx responses:      6169
+[ab 3] Requests per second:    932.32 [#/sec] (mean)
+[ab 1] Complete requests:      840770
+[ab 1] Failed requests:        6230
+[ab 1] Non-2xx responses:      6230
+[ab 1] Requests per second:    934.14 [#/sec] (mean)
+[ab 2] Complete requests:      902698
+[ab 2] Failed requests:        6433
+[ab 2] Non-2xx responses:      6433
+[ab 2] Requests per second:    1002.98 [#/sec] (mean)
+[ab 4] Complete requests:      891926
+[ab 4] Failed requests:        6491
+[ab 4] Non-2xx responses:      6491
+[ab 4] Requests per second:    991.00 [#/sec] (mean)
+finished 2026-12-08T01:54:20Z
