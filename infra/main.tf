@@ -406,16 +406,20 @@ resource "aws_autoscaling_group" "web" {
   depends_on = [aws_route_table_association.private, aws_iam_role_policy.server_db_password]
 }
 
-# Scale out when the web servers are busy.
-resource "aws_autoscaling_policy" "web_cpu" {
-  name                   = "${local.name}-web-cpu"
+# Scale out on requests per server, not CPU. In round 2 requests queued behind
+# the gunicorn workers while CPU stayed near 50%, so a 60% CPU target never
+# added a server. Latency was good at about 25,000 requests a minute per
+# server and saturated near 41,500 (loadtest/results/).
+resource "aws_autoscaling_policy" "web_requests" {
+  name                   = "${local.name}-web-requests"
   autoscaling_group_name = aws_autoscaling_group.web.name
   policy_type            = "TargetTrackingScaling"
 
   target_tracking_configuration {
     predefined_metric_specification {
-      predefined_metric_type = "ASGAverageCPUUtilization"
+      predefined_metric_type = "ALBRequestCountPerTarget"
+      resource_label         = "${aws_lb.web.arn_suffix}/${aws_lb_target_group.web.arn_suffix}"
     }
-    target_value = 60
+    target_value = 20000
   }
 }

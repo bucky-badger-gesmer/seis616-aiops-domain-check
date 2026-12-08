@@ -51,7 +51,7 @@ Wants=network-online.target
 User=domaincheck
 WorkingDirectory=/opt/domain-check/src/app
 EnvironmentFile=/etc/domain-check.env
-ExecStart=/opt/domain-check/src/app/.venv/bin/gunicorn --bind 0.0.0.0:80 --workers 3 --access-logfile - domain_check.app:app
+ExecStart=/opt/domain-check/src/app/.venv/bin/gunicorn --bind 0.0.0.0:80 --workers 5 --access-logfile - domain_check.app:app
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 Restart=always
 

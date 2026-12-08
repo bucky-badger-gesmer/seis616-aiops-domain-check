@@ -1,0 +1,64 @@
+# Round 2 load test from CodeBuild in us-east-1, 2026-12-07 (times US Central). 4 x ab -k -c 200 for 900 s, started 19:04.
+# ALB p90 TargetResponseTime: 0.79 / 1.28 / 1.41 / 2.01 s at 19:04-19:07; ~83,000-85,000 requests a minute; 0 ELB 5xx.
+# domain-check-response-time-high and domain-check-site-degraded went to ALARM at about 19:10.
+# Columns: DB CPU %, web ASG average CPU %, ASG desired/in service, alarms in ALARM.
+19:03:34 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:04:06 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:04:38 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+19:05:09 dbCPU=5 webCPU=30 asg(desired/inService)=2/2 ALARM:[]
+19:05:41 dbCPU=5 webCPU=36 asg(desired/inService)=2/2 ALARM:[]
+19:06:12 dbCPU=13 webCPU=45 asg(desired/inService)=2/2 ALARM:[]
+19:06:44 dbCPU=13 webCPU=48 asg(desired/inService)=2/2 ALARM:[]
+19:07:16 dbCPU=13 webCPU=49 asg(desired/inService)=2/2 ALARM:[]
+19:07:47 dbCPU=13 webCPU=49 asg(desired/inService)=2/2 ALARM:[]
+19:08:19 dbCPU=13 webCPU=50 asg(desired/inService)=2/2 ALARM:[]
+19:08:50 dbCPU=13 webCPU=50 asg(desired/inService)=2/2 ALARM:[]
+19:09:22 dbCPU=14 webCPU=49 asg(desired/inService)=2/2 ALARM:[]
+19:09:54 dbCPU=14 webCPU=49 asg(desired/inService)=2/2 ALARM:[]
+19:10:25 dbCPU=14 webCPU=50 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:10:57 dbCPU=14 webCPU=50 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:11:29 dbCPU=14 webCPU=51 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:12:00 dbCPU=14 webCPU=51 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:12:32 dbCPU=14 webCPU=51 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:13:03 dbCPU=14 webCPU=50 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:13:35 dbCPU=14 webCPU=52 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:14:07 dbCPU=14 webCPU=51 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:14:38 dbCPU=14 webCPU=53 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:15:10 dbCPU=15 webCPU=51 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:15:41 dbCPU=15 webCPU=53 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:16:13 dbCPU=14 webCPU=51 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:16:44 dbCPU=14 webCPU=53 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:17:16 dbCPU=15 webCPU=54 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:17:48 dbCPU=15 webCPU=54 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:18:19 dbCPU=15 webCPU=54 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:18:51 dbCPU=15 webCPU=54 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:19:22 dbCPU=15 webCPU=54 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:19:54 dbCPU=15 webCPU=54 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:20:25 dbCPU=12 webCPU=30 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:20:57 dbCPU=12 webCPU=30 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:21:37 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:22:09 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:22:40 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:23:12 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:23:44 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+19:24:15 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[domain-check-response-time-high,domain-check-site-degraded]
+
+# ab output (loadtest/run.sh)
+started domain-check-loadtest:595e8512-7ce1-44d0-afc9-b3b0b28345da at 19:03:33
+progress: https://console.aws.amazon.com/codesuite/codebuild/projects/domain-check-loadtest/history
+finished 19:19:48: SUCCEEDED
+ab: 4 x 200 concurrent for 900s -> http://domain-check-351807341.us-east-1.elb.amazonaws.com/?domain=mask.icloud.com
+started 2026-12-08T01:04:20Z
+[ab 4] Complete requests:      327930
+[ab 4] Failed requests:        0
+[ab 4] Requests per second:    364.37 [#/sec] (mean)
+[ab 2] Complete requests:      327635
+[ab 2] Failed requests:        0
+[ab 2] Requests per second:    364.04 [#/sec] (mean)
+[ab 1] Complete requests:      326950
+[ab 1] Failed requests:        0
+[ab 1] Requests per second:    363.28 [#/sec] (mean)
+[ab 3] Complete requests:      327185
+[ab 3] Failed requests:        0
+[ab 3] Requests per second:    363.54 [#/sec] (mean)
+finished 2026-12-08T01:19:20Z

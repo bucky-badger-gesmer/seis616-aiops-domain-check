@@ -48,12 +48,13 @@ Browser ──► ALB (public subnets, 2 AZs)
 ```
 
 - The load balancer is the only public entry point. Web servers accept port 80 only from the load balancer, and the database accepts port 3306 only from the web servers.
-- Auto Scaling keeps at least 2 web servers and adds more, up to 8, when average CPU passes 60%. A changed launch template rolls the servers one at a time.
+- Auto Scaling keeps at least 2 web servers and adds more, up to 8, when each server handles over 20,000 requests a minute. Each server runs 5 gunicorn workers. A changed launch template rolls the servers one at a time.
 - The database password is generated at apply time and stored in SSM Parameter Store as a write-only value, so it is never in Terraform state, the plan or user data. Both tiers read it at boot.
 - Private subnets reach the internet for package downloads through one NAT gateway (about $0.045 an hour).
 - Each web server clones this repo, installs the app with uv and runs the idempotent seed, retrying until MySQL is up. Progress is in `/var/log/cloud-init-output.log`.
 - No SSH. Connect with Session Manager: `aws ssm start-session --target <instance-id>`.
 - Round 1 of AIOps suggestions (from the load test in `loadtest/results/`): the web tier can grow to 8 servers, each gunicorn worker reuses one database connection instead of opening one per request, and the database server moved from t3.micro to t3.small.
+- Round 2 of AIOps suggestions (from the in-region load test): scale on requests per server instead of CPU, which stayed near 50% while requests queued, and run 5 gunicorn workers per server instead of 3. Not applied: a warm pool of pre-booted servers, which only shortens the slow minutes of a sudden spike.
 - Still deferred: the database is one self-managed instance with no standby, replica or automated backups.
 
 ### Alarms (`infra/alarms.tf`)
