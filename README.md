@@ -84,6 +84,12 @@ site-degraded alarm ──► SNS ──► Lambda ──► AgentCore harness (
 - The report gives the diagnosis with metric evidence and up to 3 suggested Terraform changes, each tied to a Well-Architected pillar. The agent only suggests: a person makes the change and it goes through the pipeline, with AI code review and manual approval, like any other.
 - Amazon Bedrock Agents, which the course lab used, is in maintenance mode and does not accept new agents from accounts that have not used it, so this project uses AgentCore.
 
+## Load test (`loadtest/`, `infra/loadtest.tf`)
+
+`loadtest/run.sh [processes] [concurrency] [seconds]` starts the CodeBuild project `domain-check-loadtest`, which runs ApacheBench (`ab`) from inside us-east-1 and prints its results. The default is 4 `ab` processes of 200 concurrent requests each for 15 minutes, every one a domain lookup that reaches MySQL. A run costs well under a dollar, and nothing is billed between runs.
+
+The load comes from inside the region because a laptop cannot find the stack's limits. After round 1, `ab -c 100` from a laptop on home internet topped out at about 850 requests a second, held back by the 80 ms round trip, with the web servers only 30% busy; then the home router stalled and `ab` gave up. Results are in `loadtest/results/`.
+
 ## Pipeline (`bootstrap/`, `pipeline/`)
 
 ```

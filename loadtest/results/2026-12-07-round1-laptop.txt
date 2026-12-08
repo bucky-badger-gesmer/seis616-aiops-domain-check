@@ -1,0 +1,24 @@
+# Round 1 load test from a laptop, 2026-12-07 (times US Central). ab -k -r -c 100 -s 30 against /?domain=mask.icloud.com, started 18:35:48.
+# ab stopped after ~3 minutes (client-side stall: ALB RequestCount went to 0, servers idle, no gunicorn errors).
+# ALB RequestCount per minute: 18:35 25,425 / 18:36 50,910 / 18:37 53,097 / 18:38 0. About 290 ELB 5xx a minute (~0.6%).
+# Columns: DB CPU %, web ASG average CPU %, ASG desired/in service, alarms in ALARM.
+18:35:48 dbCPU=0 webCPU=0 asg(desired/inService)=2/2 ALARM:[]
+18:36:20 dbCPU=0 webCPU=6 asg(desired/inService)=2/2 ALARM:[]
+18:36:51 dbCPU=0 webCPU=6 asg(desired/inService)=2/2 ALARM:[]
+18:37:23 dbCPU=9 webCPU=30 asg(desired/inService)=2/2 ALARM:[]
+18:37:54 dbCPU=9 webCPU=30 asg(desired/inService)=2/2 ALARM:[]
+18:38:26 dbCPU=9 webCPU=31 asg(desired/inService)=2/2 ALARM:[]
+18:38:58 dbCPU=9 webCPU=31 asg(desired/inService)=2/2 ALARM:[]
+18:39:29 dbCPU=9 webCPU=27 asg(desired/inService)=2/2 ALARM:[]
+18:40:01 dbCPU=9 webCPU=27 asg(desired/inService)=2/2 ALARM:[]
+
+# ab output
+ab: 100 concurrent for 900s -> http://domain-check-351807341.us-east-1.elb.amazonaws.com/?domain=mask.icloud.com
+started 2026-12-08T00:35:48Z
+This is ApacheBench, Version 2.3 <$Revision: 1923142 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking domain-check-351807341.us-east-1.elb.amazonaws.com (be patient)
+apr_pollset_poll: The timeout specified has expired (70007)
+Total of 164773 requests completed
