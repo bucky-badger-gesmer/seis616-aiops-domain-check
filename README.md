@@ -43,16 +43,17 @@ One t3.micro ran gunicorn, Flask and MySQL 8.4, with no load balancer and no Aut
 
 ```
 Browser ──► ALB (public subnets, 2 AZs)
-             └──► Auto Scaling group, 2 to 4 web servers (private subnets, 2 AZs)
-                   └──► MySQL 8.4 on its own EC2 (private subnet)
+             └──► Auto Scaling group, 2 to 8 web servers (private subnets, 2 AZs)
+                   └──► MySQL 8.4 on its own t3.small EC2 (private subnet)
 ```
 
 - The load balancer is the only public entry point. Web servers accept port 80 only from the load balancer, and the database accepts port 3306 only from the web servers.
-- Auto Scaling keeps at least 2 web servers and adds more, up to 4, when average CPU passes 60%. A changed launch template rolls the servers one at a time.
+- Auto Scaling keeps at least 2 web servers and adds more, up to 8, when average CPU passes 60%. A changed launch template rolls the servers one at a time.
 - The database password is generated at apply time and stored in SSM Parameter Store as a write-only value, so it is never in Terraform state, the plan or user data. Both tiers read it at boot.
 - Private subnets reach the internet for package downloads through one NAT gateway (about $0.045 an hour).
 - Each web server clones this repo, installs the app with uv and runs the idempotent seed, retrying until MySQL is up. Progress is in `/var/log/cloud-init-output.log`.
 - No SSH. Connect with Session Manager: `aws ssm start-session --target <instance-id>`.
+- Round 1 of AIOps suggestions (from the load test in `loadtest/results/`): the web tier can grow to 8 servers, each gunicorn worker reuses one database connection instead of opening one per request, and the database server moved from t3.micro to t3.small.
 - Still deferred: the database is one self-managed instance with no standby, replica or automated backups.
 
 ### Alarms (`infra/alarms.tf`)
@@ -62,7 +63,7 @@ The four metric alarms roll up into one composite alarm, `domain-check-site-degr
 | Alarm | Fires when | What it points at |
 |---|---|---|
 | `domain-check-db-cpu-high` | MySQL server CPU above 70% for 3 minutes | The single database is the bottleneck |
-| `domain-check-web-asg-at-max` | All 4 web servers in service for 3 minutes | Auto Scaling has no room left |
+| `domain-check-web-asg-at-max` | All 8 web servers in service for 3 minutes | Auto Scaling has no room left |
 | `domain-check-response-time-high` | p90 response time above 1 second for 3 minutes | Users wait |
 | `domain-check-5xx-errors` | Over 1% of requests return 5xx in 2 of 3 minutes | Users see errors |
 

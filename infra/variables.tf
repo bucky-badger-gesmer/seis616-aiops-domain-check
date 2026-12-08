@@ -1,7 +1,7 @@
 variable "web_instance_type" {
   description = "Instance type for the web servers."
   type        = string
-  default     = "t3.micro"
+  default     = "t3.small"
 }
 
 variable "web_min_size" {
@@ -13,13 +13,13 @@ variable "web_min_size" {
 variable "web_max_size" {
   description = "Most web servers Auto Scaling may run."
   type        = number
-  default     = 4
+  default     = 8
 }
 
 variable "db_instance_type" {
   description = "Instance type for the MySQL server."
   type        = string
-  default     = "t3.micro"
+  default     = "t3.small"
 }
 
 variable "app_repository" {
