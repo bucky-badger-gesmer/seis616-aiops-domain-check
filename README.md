@@ -72,6 +72,51 @@ Claude Code helped me write the code and this README.
 - Gunicorn, how many workers: https://gunicorn.org/design/
 - ApacheBench: https://httpd.apache.org/docs/2.4/programs/ab.html
 
+## Run the demo
+
+Everything below runs from the repo root. Start at least 15 minutes before you need the site: the build takes about 9 minutes.
+
+**1. Log in and build** (about 2 minutes to the approval, then 7 to a working site)
+
+```bash
+aws login --profile <your-profile>
+export AWS_PROFILE=<your-profile>
+aws codepipeline start-pipeline-execution --name domain-check
+```
+
+When the approval email arrives (about 2 minutes), open CodePipeline, `domain-check`, and click **Review**, then **Approve** on the Approval stage. About 7 minutes later the site is up. Get its address:
+
+```bash
+aws elbv2 describe-load-balancers --names domain-check \
+  --query 'LoadBalancers[0].DNSName' --output text
+```
+
+Open `http://<that address>` and look up a domain.
+
+**2. Start the load test** (the alarm fires about 6 minutes in)
+
+```bash
+loadtest/run.sh
+```
+
+It runs for 15 minutes and prints the results at the end. Leave it running.
+
+**3. Watch it** while the load runs:
+
+- **CloudWatch, Alarms:** `domain-check-site-degraded` turns red about 6 minutes in. Auto Scaling usually fixes the problem within a few minutes, so if it is already green again, open the alarm's **History** tab to show it fired.
+- **Email:** the AIOps report arrives about 1 to 3 minutes after the alarm, with the subject "AIOps suggestion: domain-check-site-degraded".
+- **EC2, Auto Scaling groups, `domain-check-web`:** the server count grows from 2 toward 8.
+
+**4. Tear down** when finished (about 10 minutes):
+
+```bash
+cd infra
+terraform init -backend-config="bucket=domain-check-tfstate-$(aws sts get-caller-identity --query Account --output text)"
+terraform destroy
+```
+
+Type `yes` when asked. The pipeline, its CodeBuild projects and the email topics (from `bootstrap/`) stay; they cost nothing while idle.
+
 ## The website (`app/`)
 
 A Flask app backed by MySQL. Each lookup is one query against the `domains` table, which holds the 1,561 domains my Pi-hole blocked (from `app/data/blocked-domains.csv`).
