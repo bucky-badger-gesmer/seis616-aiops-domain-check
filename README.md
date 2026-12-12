@@ -2,7 +2,75 @@
 
 SEIS 616 AIOps project. A small website that tells you whether a domain is a known ad or tracker, using domains blocked by my home Pi-hole. It runs on AWS, is built with Terraform, and is looked after by two AI agents running on Amazon Ergo through Amazon Bedrock. I approve every change they suggest.
 
-Work in progress.
+## Report
+
+### What happened
+
+The loop the brief asks for ran for real, four times: commit, AI coding agent review, manual approval, Terraform deploy, monitoring, alarm, AIOps agent suggestion, manual approval of the suggested change. Load came from `ab` (see Load test below).
+
+| Step | What triggered it | What the AI suggested | What I did |
+|---|---|---|---|
+| Stage 1 | AI code review | One server runs everything: single point of failure, no scaling | Built stage 2 (`1432c98`): ALB, Auto Scaling web tier, separate MySQL server |
+| Stage 2 | AI code review | `desired_capacity` would fight Auto Scaling on every apply | Added `ignore_changes` (`abee718`) |
+| Load test 1, 369 req/s | `web-asg-at-max` alarm: 2 to 4 web servers, 90% CPU | Allow 8 servers, reuse database connections, t3.small database | Applied all 3 (`b8db5dd`) |
+| Load test 2, about 1,450 req/s | `response-time-high`: p90 2 s at only 50% CPU | Scale on requests per server, not CPU; 5 gunicorn workers instead of 3; warm pool | Applied the first 2 (`647aa21`); skipped the warm pool as not worth it for this site |
+| Load test 3, up to about 6,900 req/s | `5xx-errors` in the first 4 minutes, then `web-asg-at-max` | Keep more servers running or add a warm pool; the 8-server cap is the limit; the database (52% CPU) is "the next constraint, not yet the cause" | Stopped here: a known, explained trade-off between start-up delay and paying for idle servers |
+
+From the first load test to the third, the site went from 369 to about 6,900 requests a second. Each agent investigation took 1 to 3 minutes. The agent reports are in `aiops/reports/` and the load test logs in `loadtest/results/`.
+
+### Models and versions
+
+| Part | Model or tool | Version |
+|---|---|---|
+| AI coding agent (pipeline Review stage) | Amazon Ergo on Amazon Bedrock, through the Converse API | `us.amazon.ergo-1.0` (foundation model `amazon.ergo-1.0`) |
+| AIOps agent | Amazon Ergo in an Amazon Bedrock AgentCore harness, with its built-in shell and web_fetch tools | `us.amazon.ergo-1.0`; harness: 30 iterations, 600 s timeout, 16,000 max tokens, memory off |
+| Infrastructure as code | Terraform, AWS provider, archive provider | Terraform 1.17.3 (pipeline); AWS provider 6.75.0; archive 2.8.1 |
+| App | Python 3.13, Flask, gunicorn, PyMySQL; MySQL | MySQL 8.4 |
+| Load | ApacheBench (`ab`) | 2.3 |
+
+Claude Code helped me write the code and this README.
+
+### Prompts
+
+- **AI coding agent:** `review/prompt.md`. It asks for a Well-Architected review of anti-patterns visible in the code, not guesses about traffic, as a one-line verdict plus at most 5 findings, each with the anti-pattern, the pattern to use instead and the Terraform change.
+- **AIOps agent:** `aiops/prompt.md` is the system prompt. It tells the agent it is read-only, to base every claim on data it retrieved, to look at the whole system and find the bottleneck, and to suggest at most 3 changes, each with a pillar, pattern, anti-pattern, cost and risk. `aiops/handler.py` builds the user message: the alarm notification, the resource names and links to the Terraform files on GitHub.
+
+### Well-Architected patterns and anti-patterns
+
+| Anti-pattern found | Pattern applied | Pillar | Found by |
+|---|---|---|---|
+| Everything on one server, no scaling | Separate web and database tiers, load balancer across 2 AZs, Auto Scaling | Reliability, Performance efficiency | AI code review |
+| Database password in code or state | Generated at apply time, stored write-only in SSM Parameter Store | Security | Design |
+| Many alarms, many investigations | One composite alarm calls the agent | Operational excellence | Design |
+| AI agent with broad access | Read-only role without SSM access; it only suggests, a person approves | Security | Design |
+| New database connection on every request | Reuse one connection per worker | Performance efficiency | AIOps agent, test 1 |
+| Scaling on CPU while requests queue | Scale on requests per server (`ALBRequestCountPerTarget`) | Performance efficiency | AIOps agent, test 2 |
+| Too few workers for I/O-bound requests | More gunicorn workers | Performance efficiency | AIOps agent, test 2 |
+| Cold start on every scale-out | Warm pool or higher minimum (not applied: cost) | Reliability, Cost optimization | AIOps agent, tests 2 and 3 |
+| Single self-managed MySQL | Multi-AZ RDS with backups (deferred) | Reliability | AI code review, every run |
+
+### Limits and what the agents got wrong
+
+- The AIOps agent made two factual mistakes in test 2: it blamed server launch for errors that came from my laptop test, and it worried about CPU credit throttling on instances that use unlimited credits. Neither changed its main finding. This is why a person approves every suggestion.
+- The AIOps agent did not recommend RDS, which I had expected. It went where the metrics pointed: the database was never the bottleneck, though it flagged it as the next one.
+- A laptop could not generate enough load: an 80 ms round trip capped it near 850 requests a second, and the home router stalled. The load test moved to CodeBuild inside the region.
+- Amazon Bedrock Agents, used in the course lab, is in maintenance mode and did not accept new agents in this account, so the AIOps agent uses AgentCore.
+- Ergo's reported input token counts were unrealistically low, so I don't report token usage.
+
+### Citations
+
+- AWS Well-Architected Framework: https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html
+- Amazon Bedrock AgentCore: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html
+- Terraform `aws_bedrockagentcore_harness`: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/bedrockagentcore_harness
+- EC2 Auto Scaling target tracking (including `ALBRequestCountPerTarget`): https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html
+- EC2 Auto Scaling warm pools: https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html
+- Application Load Balancer CloudWatch metrics: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html
+- CloudWatch composite alarms: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Create_Composite_Alarm.html
+- CodePipeline manual approvals: https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html
+- SSM Parameter Store: https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html
+- Terraform ephemeral resources: https://developer.hashicorp.com/terraform/language/resources/ephemeral
+- Gunicorn, how many workers: https://gunicorn.org/design/
+- ApacheBench: https://httpd.apache.org/docs/2.4/programs/ab.html
 
 ## The website (`app/`)
 
