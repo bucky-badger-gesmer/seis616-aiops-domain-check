@@ -4,13 +4,17 @@ SEIS 616 AIOps project. A small website that tells you whether a domain is a kno
 
 ## Report
 
+### Demo scenario
+
+The demo shows both halves of the loop. At implementation, the AI code review flags the anti-pattern of one server with no scaling, and stage 2 fixes it. In operation, a load test sends a sudden traffic spike at 2 web servers. Errors pass 1% before Auto Scaling can add servers, the composite alarm fires, and the AIOps agent investigates and emails a suggested fix for me to approve or reject.
+
 ### What happened
 
 The loop the brief asks for ran for real, four times: commit, AI coding agent review, manual approval, Terraform deploy, monitoring, alarm, AIOps agent suggestion, manual approval of the suggested change. Load came from `ab` (see Load test below).
 
 | Step | What triggered it | What the AI suggested | What I did |
 |---|---|---|---|
-| Stage 1 | AI code review | One server runs everything: single point of failure, no scaling | Built stage 2 (`1432c98`): ALB, Auto Scaling web tier, separate MySQL server |
+| Stage 1 | AI code review | "No load balancing or horizontal scaling" (high, Reliability): one server, so "host or AZ failure causes an outage" | Built stage 2 (`1432c98`): ALB, Auto Scaling web tier, separate MySQL server |
 | Stage 2 | AI code review | `desired_capacity` would fight Auto Scaling on every apply | Added `ignore_changes` (`abee718`) |
 | Load test 1, 369 req/s | `web-asg-at-max` alarm: 2 to 4 web servers, 90% CPU | Allow 8 servers, reuse database connections, t3.small database | Applied all 3 (`b8db5dd`) |
 | Load test 2, about 1,450 req/s | `response-time-high`: p90 2 s at only 50% CPU | Scale on requests per server, not CPU; 5 gunicorn workers instead of 3; warm pool | Applied the first 2 (`647aa21`); skipped the warm pool as not worth it for this site |
@@ -27,6 +31,7 @@ From the first load test to the third, the site went from 369 to about 6,900 req
 | Infrastructure as code | Terraform, AWS provider, archive provider | Terraform 1.17.3 (pipeline); AWS provider 6.75.0; archive 2.8.1 |
 | App | Python 3.13, Flask, gunicorn, PyMySQL; MySQL | MySQL 8.4 |
 | Load | ApacheBench (`ab`) | 2.3 |
+| Skills, MCP servers, knowledge bases | None | The AIOps agent uses only the harness's built-in shell and web_fetch tools |
 
 Claude Code helped me write the code and this README.
 
